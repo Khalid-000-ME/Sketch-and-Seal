@@ -1,0 +1,107 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: sketchseal --default;
+}
+
+/* Sketch & Seal theme — warm "sticker on a sunset" look (original; not skribbl.io's palette/art). */
+@plugin "daisyui/theme" {
+  name: "sketchseal";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #fffaf2;
+  --color-base-200: #fbeedd;
+  --color-base-300: #f3dcc0;
+  --color-base-content: #2b1d2f;
+  --color-primary: #ff6b4a;
+  --color-primary-content: #ffffff;
+  --color-secondary: #7c4dff;
+  --color-secondary-content: #ffffff;
+  --color-accent: #13c4a3;
+  --color-accent-content: #08332b;
+  --color-neutral: #2b1d2f;
+  --color-neutral-content: #fffaf2;
+  --color-info: #3aa0ff;
+  --color-success: #2fbf5b;
+  --color-success-content: #ffffff;
+  --color-warning: #ffb020;
+  --color-error: #ef4459;
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.25rem;
+  --border: 2px;
+  --depth: 1;
+  --noise: 0;
+}
+
+@theme {
+  --font-display: var(--font-display), ui-rounded, system-ui, sans-serif;
+  --font-body: var(--font-body), ui-rounded, system-ui, sans-serif;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--color-base-content);
+}
+
+html {
+  background:
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.22) 1.5px, transparent 0) 0 0 / 22px 22px,
+    linear-gradient(135deg, #ff9a5a 0%, #ff5f7e 45%, #8a4dff 100%) fixed;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* chunky "sticker" panels */
+.sticker {
+  background: var(--color-base-100);
+  border: 3px solid var(--color-neutral);
+  border-radius: var(--radius-box);
+  box-shadow: 0 6px 0 0 var(--color-neutral);
+}
+
+.btn-sticker {
+  border: 3px solid var(--color-neutral);
+  box-shadow: 0 4px 0 0 var(--color-neutral);
+  transition: transform 80ms, box-shadow 80ms;
+}
+.btn-sticker:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 0 var(--color-neutral);
+}
+
+.blank {
+  display: inline-block;
+  min-width: 0.9ch;
+  text-align: center;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: pop 260ms ease-out both; }
+
+@keyframes floatup {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-120px) scale(1.6); opacity: 0; }
+}
+.animate-floatup { animation: floatup 1.2s ease-out forwards; }
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+.animate-wiggle { animation: wiggle 0.5s ease-in-out infinite; }
+
+canvas.draw-surface {
+  touch-action: none;
+  image-rendering: auto;
+}
