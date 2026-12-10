@@ -50,6 +50,7 @@ export function Landing({ inviteRoom }: { inviteRoom?: string }) {
   return (
     <main className="min-h-screen flex flex-col items-center px-3 py-6 gap-6">
       <Logo />
+      <p className="-mt-2 font-display text-xl text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.35)]">Draw, guess, encrypted.</p>
       <SealRow />
       <section className="sticker w-full max-w-md p-4 flex flex-col gap-3">
         {inviteRoom && <div className="alert alert-info py-2 text-sm">You were invited to a private room — pick a name and avatar!</div>}
