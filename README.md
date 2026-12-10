@@ -1,152 +1,225 @@
-# Sketch & Seal
+<p align="center">
+  <img src="docs/logo.svg" width="96" alt="Sketch & Seal logo">
+</p>
 
-A multiplayer draw-and-guess game. The secret word and the guess checks run under **Zama fhEVM** (fully homomorphic encryption), so nobody can read the word or copy a correct guess. That includes other players, the game server and chain observers.
+<h1 align="center">Sketch &amp; Seal</h1>
 
-The game is built from [PRD-Sketch-and-Seal.md](PRD-Sketch-and-Seal.md). The look is original: a "sticker" theme on daisyUI, procedurally drawn seal avatars and a wax-seal logo.
+<p align="center"><b>Draw, guess, encrypted.</b></p>
 
-```
-┌───────────────┐  Socket.IO (strokes, chat, presence)  ┌──────────────────────┐
-│ web (Next.js) │◄─────────────────────────────────────►│ server (Node + TS)    │
-│ canvas, chat  │                                       │ rooms, timers, relay, │
-│ relayer-sdk   │                                       │ votekick, AFK, keeper │
-└──────┬────────┘                                       └──────────┬───────────┘
-       │ guess / chooseWord txs (session key)                       │ keeper txs + public decrypts
-       ▼                                                            ▼
-┌───────────────────────────────────────────────────────────────────────────────┐
-│ fhEVM: WordBank (public list) · SketchRoom (encrypted word/guesses/hints/score) │
-│        SketchRoomFactory (registry)          → Zama coprocessor + KMS + relayer │
-└───────────────────────────────────────────────────────────────────────────────┘
-```
+Sketch & Seal is a multiplayer draw-and-guess game. One player draws a secret word while the others race to guess it in chat. The secret word and every guess check live on-chain under **Zama fhEVM**, so nobody can read the word or copy a correct guess: not the other players, not the game server, not anyone watching the chain.
 
-## Layout
+## Proof it runs
 
-| Path | What |
+Deployed on **Sepolia**:
+
+| Contract | Address |
 |---|---|
-| `packages/shared` | Word list (64 words), `normalize()`/char codec, length patterns, scoring formula, socket protocol types, palette. Shared by every other package. |
-| `contracts` | `WordBank.sol`, `SketchRoom.sol`, `SketchRoomFactory.sol` and the Hardhat tests in fhEVM mock mode |
-| `server` | Socket.IO realtime server: matchmaking, rooms, timers, chat/guess routing, votekick, AFK, reconnect, reports, plus the fhEVM keeper (`src/chain/keeper.ts`) |
-| `web` | Next.js 15 + Tailwind 4 + daisyUI 5: landing/avatar, lobby/settings, game (canvas + toolbar, players, chat, top bar), overlays, podium, toasts, plus the fhEVM client modules (`src/fhe`) |
+| `WordBank` | [`0x5662eA47a49ce3e6387c504e926d4e1e48b4C840`](https://sepolia.etherscan.io/address/0x5662eA47a49ce3e6387c504e926d4e1e48b4C840) |
+| `SketchRoomFactory` | [`0xAd487AffdaceADCC3b9Fb0658214b2AF32376e83`](https://sepolia.etherscan.io/address/0xAd487AffdaceADCC3b9Fb0658214b2AF32376e83) |
+| `SketchRoom` (one game) | [`0x981d32136576959B47Cd940CCB7c23Be76f70D33`](https://sepolia.etherscan.io/address/0x981d32136576959B47Cd940CCB7c23Be76f70D33) |
 
-## Run it
+One complete encrypted turn on Sepolia, start to finish. Every step below can be checked on Etherscan:
 
-```bash
-npm install                      # root (workspaces: shared, server, web)
-(cd contracts && npm install)    # contracts have their own Hardhat toolchain
+| Step | What happened | Transaction |
+|---|---|---|
+| 1 | Three players seated, each with a burner session key | [`0x2748…4450`](https://sepolia.etherscan.io/tx/0x2748cedfcbb79f4fc1f556e38ef371023d2ce496bb012239056d0afebcd84450) |
+| 2 | Game starts; three encrypted word offers are drawn with `FHE.randEuint16` | [`0xbe90…dd6f`](https://sepolia.etherscan.io/tx/0xbe9084aa4f739110e740b685ed435729bc5754a77fcc5b497c6b9cb2a573dd6f) |
+| 3 | Drawer picks an offer by index, so the word itself never leaves its ciphertext | [`0x527d…4a05`](https://sepolia.etherscan.io/tx/0x527d7b36e9b440957c1a13d8939dda6b0e4926ebbdd8637ae2ce462d4e234a05) |
+| 4 | Encrypted word letters built from the public word bank | [`0x7b4a…b8a3`](https://sepolia.etherscan.io/tx/0x7b4af81bb0faa930b4f5e23ab70c29c5c0be3413ef636dc430dd4e5f5888b8a3) |
+| 5 | Length pattern publicly decrypted with a KMS proof; drawing starts | [`0x43bb…38e7`](https://sepolia.etherscan.io/tx/0x43bb3e30f6db7b5854044059d5090ee35aacd6d5905732f865a49788670438e7) |
+| 6 | Encrypted guess submitted | [`0x7333…4f72`](https://sepolia.etherscan.io/tx/0x7333cdd49dcd2c83678791707d0abdac0ad24d59f22fc602e098f58842e24f72) |
+| 7 | Verdict resolved with a KMS-verified public decryption (a miss) | [`0x4c59…88ed`](https://sepolia.etherscan.io/tx/0x4c59f5d653e2b5277538a96b4bdbb4355f78992e79d8509416902044fd1288ed) |
+| 8 | Correct encrypted guess resolved as a hit; points awarded | [`0x2091…73bd`](https://sepolia.etherscan.io/tx/0x20918ba8d0306375a6e3e7007d3ee26c93a9fb7b7a31c674edcedb28f1f473bd) |
+| 9 | Last guesser hits; everyone guessed, so the turn ends | [`0x7f76…4b02`](https://sepolia.etherscan.io/tx/0x7f76ef69ed251aee580f8a310e1155152e9c3d684264ad04d0eb43b7bbdc4b02) |
+| 10 | Word publicly revealed with a KMS proof | [`0x4e6c…cf98`](https://sepolia.etherscan.io/tx/0x4e6cbc11319105206eafe4e426828346691960239a44014496e66de1003dcf98) |
+
+This turn was played by the end-to-end test [`server/test/chain.test.ts`](server/test/chain.test.ts#L50). The test asserts that the game server never receives the correct guess in plaintext. On this run, the only plaintext the server received was the wrong guess, sent after the chain had marked it as a miss.
+
+## Zama Developer Program, Season 5: Confidential Gaming
+
+| Criterion | How Sketch & Seal meets it | Where to verify |
+|---|---|---|
+| Built on the Zama Protocol, deployed to Sepolia | Contracts use `@fhevm/solidity` with `ZamaEthereumConfig`; the browser and server use `@zama-fhe/relayer-sdk` | [`SketchRoom.sol`](contracts/contracts/SketchRoom.sol#L20), [`web/src/fhe/client.ts`](web/src/fhe/client.ts#L26), contracts above |
+| Confidentiality design: the game breaks if state is public | A public word means anyone (or a bot reading the chain) wins every turn instantly. The word id, its letters and every guess are ciphertexts; the chain only reveals *whether* a guess hit | [`guess()`](contracts/contracts/SketchRoom.sol#L372), [hit made public](contracts/contracts/SketchRoom.sol#L398), [close stays private](contracts/contracts/SketchRoom.sol#L400) |
+| Fairness: on-chain randomness, verifiable outcomes | Word offers come from `FHE.randEuint16`, so neither the server nor the drawer chooses what can be offered. Every verdict and reveal is a KMS-signed public decryption checked on-chain | [`randEuint16`](contracts/contracts/SketchRoom.sol#L259), [`resolveGuess`](contracts/contracts/SketchRoom.sol#L418), [`submitWordReveal`](contracts/contracts/SketchRoom.sol#L540) |
+| Functionality: a full round played and verified on Sepolia | The ten transactions above are one turn: offers, choice, encrypted guesses, verdicts, scoring and reveal | [Proof it runs](#proof-it-runs) |
+| Gameplay and UX: fun and intuitive | Live drawing canvas, chat guessing, hints, likes, votekick, podium. No wallet pop-ups: a burner session key signs in the background | [`web/src/components`](web/src/components) |
+| Code quality: tested and documented | 8 contract tests, 3 server tests, and an on-chain end-to-end test that runs against a local mock or Sepolia | [`contracts/test`](contracts/test/SketchRoom.ts), [`server/test`](server/test) |
+
+## How it works
+
+### Architecture
+
+<img src="docs/architecture.svg" alt="Architecture">
+
+There are three parts:
+
+- **Browser.** The Next.js app with the canvas and chat. Its FHE client encrypts guesses and decrypts what this player is allowed to see. A burner session key, created per tab, signs this player's transactions, so there are no wallet prompts during play.
+- **Game server.** Relays drawing strokes and chat over Socket.IO, and runs the keeper that moves the on-chain game along. It deploys one `SketchRoom` per game and funds each player's session key. **It never learns the word.**
+- **Sepolia + Zama.** `SketchRoom` holds the encrypted state. The Zama coprocessor runs the FHE operations. The relayer and KMS serve user decryptions and sign public decryptions.
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[Web app] --> FC[FHE client]
+    SK[Session key] --> FC
+  end
+  subgraph Server["Game server"]
+    RT[Realtime / Socket.IO]
+    KP[Keeper]
+  end
+  subgraph Zama["Sepolia · Zama fhEVM"]
+    SR[(SketchRoom)]
+    WB[(WordBank)]
+    F[(Factory)]
+    CP[Coprocessor]
+    KMS[Relayer + KMS]
+  end
+  UI <-->|strokes, chat| RT
+  FC -->|encrypted guess| SR
+  KP -->|deadlines, decryption proofs| SR
+  SR --> CP
+  WB --> SR
+  F -.->|registry| SR
+  KMS -->|user decrypt| FC
+  SR -.->|events| RT
 ```
 
-**On-chain mode (the real thing, on a local fhEVM mock node)**
+### What stays encrypted, and who can see it
 
-```bash
-npm run chain:node               # terminal 1: Hardhat node with the fhEVM mock coprocessor + relayer (1 s blocks)
-npm run chain:deploy             # once per node start: WordBank (sealed list) + registry → packages/shared/deployments/31337.json
-npm run dev:server:chain         # terminal 2: CHAIN=fhevm → per-game SketchRoom, keeper, sponsor for burner keys
-npm run dev:web                  # terminal 3: http://localhost:3000 (open 2–3 windows / profiles)
+| Value | Type | Who can decrypt |
+|---|---|---|
+| Word offers | `euint16[]` | The drawer only |
+| Secret word id and letters | `euint16`, `euint8[16]` | The drawer; each player after they guess correctly; everyone at turn end |
+| A guess | `euint16` + `euint8[16]` | Nobody; the chain compares it under FHE |
+| Did this guess hit? | `ebool` | Public (it's the game's verdict) |
+| Is this guess close (one letter off)? | `ebool` | The guesser only |
+| Length pattern, e.g. `3 5` | derived ciphertext | Public, via a KMS proof |
+| Hint letter | one `euint8` | Public, via a KMS proof |
+
+### One guess, end to end
+
+```mermaid
+sequenceDiagram
+  participant G as Guesser (browser)
+  participant R as SketchRoom
+  participant Z as Zama coprocessor
+  participant K as Keeper
+  participant S as Game server
+  G->>G: text fits the length pattern, so hold it as pending
+  G->>R: guess(encId, encChars[16], proof)
+  R->>Z: hit = eq(id, wordId) · close = hamming ≤ 1
+  R-->>R: hit made publicly decryptable, close allowed to guesser
+  K->>R: resolveGuess(cleartext, KMS proof)
+  R-->>S: GuessResolved(seat, hit, points)
+  alt miss
+    G->>S: publish the text in chat (now safe)
+    G->>G: user-decrypt close → "close!" hint
+  else hit
+    S-->>G: "X guessed the word!"
+    G->>G: user-decrypt the word
+  end
 ```
 
-**Local mode (dev only: the server knows the word)**
+Any message that could be the answer is never sent to the server as plain text. The client shows it greyed out to the sender only until the chain says "miss". Messages that can't match the length pattern go straight to chat as usual ([`sendChat`](web/src/lib/store.ts)).
+
+### Turn lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Lobby
+  Lobby --> Choosing: startGame
+  Choosing --> Building: chooseWord(index) / autoPick
+  Building --> Drawing: buildWord + resolvePattern
+  Drawing --> Drawing: guess / resolveGuess / revealHint
+  Drawing --> TurnEnd: everyone guessed or deadline
+  TurnEnd --> Choosing: nextTurn
+  TurnEnd --> GameOver: last turn of last round
+  GameOver --> Lobby: playAgain
+```
+
+Every deadline function is permissionless: `autoPick`, `buildWord`, `resolvePattern`, `revealHint`, `resolveGuess`, `endTurn`, `submitWordReveal` and `nextTurn` can be called by anyone. If the game's own keeper stops, any player can keep the game moving.
+
+## Zama integration in detail
+
+| What | Why | Where |
+|---|---|---|
+| `FHE.randEuint16(wordCount)` | Encrypted, unbiased word offers that only the drawer can read | [`SketchRoom.sol#L259`](contracts/contracts/SketchRoom.sol#L259) |
+| `FHE.allow` per wallet and session key | Fine-grained ACL: drawer sees offers; a correct guesser gains the word | [`#L261`](contracts/contracts/SketchRoom.sol#L261), [`#L447`](contracts/contracts/SketchRoom.sol#L447) |
+| Oblivious word build with `FHE.select` over the public `WordBank` | The drawer submits only an index, so it can't submit fake letters | [`buildWord`](contracts/contracts/SketchRoom.sol#L306) |
+| `externalEuint16` / `externalEuint8[16]` with an input proof | One encrypted input per guess, the same layout for every guess | [`guess`](contracts/contracts/SketchRoom.sol#L372) |
+| `FHE.eq` + Hamming distance under FHE | Exact-match verdict and a private "close" signal | [`guess`](contracts/contracts/SketchRoom.sol#L372) |
+| `FHE.makePubliclyDecryptable` + `FHE.checkSignatures` | KMS-verified public results: verdicts, length pattern, hints, final reveal | [`resolvePattern`](contracts/contracts/SketchRoom.sol#L348), [`revealHint`](contracts/contracts/SketchRoom.sol#L478), [`endTurn`](contracts/contracts/SketchRoom.sol#L511) |
+| relayer-sdk `createEncryptedInput` | Guesses are encrypted in the browser | [`encryptGuess`](web/src/fhe/client.ts#L93) |
+| relayer-sdk `userDecrypt` (EIP-712 signed by the session key) | Drawer reads its offers; guesser reads "close" and the word | [`userDecrypt`](web/src/fhe/client.ts#L68), [`decryptOffers`](web/src/fhe/client.ts#L107) |
+| `SketchRoomFactory` code-hash registry | The lobby lists only rooms running the expected bytecode | [`register`](contracts/contracts/SketchRoomFactory.sol#L29) |
+
+### Contract design notes
+
+- **Scoring uses the guess transaction's timestamp**, not the time the verdict was resolved, so a slow keeper never costs a player points. The integer formula matches [`packages/shared/src/scoring.ts`](packages/shared/src/scoring.ts), and the tests assert parity.
+- **Hints** pick a letter position from `prevrandao`, never repeat a position, never reveal more than `letters − 2`, and stop in the last 10 seconds.
+- **HCU budget.** Building a word costs about 9M HCU per 16 words of the bank, so `buildWord` runs in batches of 32 to stay within the 20M per-transaction limit.
+- **Guest seats.** The server seats players with `joinFor(wallet, sessionKey)` and funds the session key, so a player needs no wallet or ETH to play.
+
+## Run it locally
+
+Requirements: Node 20+.
 
 ```bash
-npm run dev:server && npm run dev:web
+npm install
+(cd contracts && npm install)
 ```
+
+**On a local fhEVM node** (mock coprocessor, instant):
+
+```bash
+npm run chain:node          # terminal 1: Hardhat node with the fhEVM mock
+npm run chain:deploy        # WordBank + factory → packages/shared/deployments/31337.json
+npm run dev:server:chain    # terminal 2: game server + keeper (CHAIN=fhevm)
+npm run dev:web             # terminal 3: http://localhost:3000
+```
+
+**On Sepolia** (real Zama coprocessor and relayer). Create `.env.sepolia`:
+
+```bash
+DEPLOYER_PK=0x...            # funded Sepolia key
+OPERATOR_PK=0x...            # server key; funds players' session keys
+RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+NEXT_PUBLIC_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+```
+
+```bash
+set -a; source .env.sepolia; set +a
+(cd contracts && npx hardhat run scripts/deploy.ts --network sepolia && npm run export-abi)
+CHAIN=fhevm npm run dev -w @sns/server
+npm run dev:web
+```
+
+Any chain other than 31337 switches the server and the browser from the mock to `@zama-fhe/relayer-sdk`'s `SepoliaConfig`.
 
 **Tests**
 
 ```bash
-cd contracts && npm test         # 8 tests, in-process fhEVM mock
-npm run test:server              # 3 socket.io e2e tests (local mode) + 1 skipped on-chain test
-npm run test:chain               # on-chain e2e: needs chain:node + chain:deploy running
-npm run typecheck                # shared + server + web
+cd contracts && npm test                 # contract tests on the fhEVM mock
+npm run test:server                      # socket.io game-flow tests
+SNS_CHAIN_TEST=1 npx tsx --test --test-name-pattern="on-chain turn" server/test/chain.test.ts
+                                         # one on-chain turn: local node, or Sepolia when RPC_URL points there
+npm run typecheck
 ```
 
-For Sepolia, deploy with `DEPLOYER_PK=… npm run deploy:sepolia` in `contracts/`, then run the server with `CHAIN=fhevm RPC_URL=… OPERATOR_PK=…` and the web app with `NEXT_PUBLIC_RPC_URL=…`. Any chain id other than 31337 switches the server and the browser from the mock instance to `@zama-fhe/relayer-sdk`.
+## Repo layout
 
-## Live on Sepolia (Zama fhEVM)
-
-| Contract | Address |
+| Path | Contents |
 |---|---|
-| WordBank | [`0x5662eA47a49ce3e6387c504e926d4e1e48b4C840`](https://sepolia.etherscan.io/address/0x5662eA47a49ce3e6387c504e926d4e1e48b4C840) |
-| SketchRoomFactory | [`0xAd487AffdaceADCC3b9Fb0658214b2AF32376e83`](https://sepolia.etherscan.io/address/0xAd487AffdaceADCC3b9Fb0658214b2AF32376e83) |
+| [`contracts/`](contracts) | `WordBank.sol`, `SketchRoom.sol`, `SketchRoomFactory.sol`, Hardhat tests, deploy and ABI-export scripts |
+| [`packages/shared/`](packages/shared) | Word list, normalization and char codec, scoring, socket protocol types, ABIs, deployment addresses, FHE instance helpers |
+| [`server/`](server) | Socket.IO game server ([`room.ts`](server/src/room.ts)), chain binding, room deploy and session-key funding ([`chain/`](server/src/chain)), keeper, tests |
+| [`web/`](web) | Next.js 15 + Tailwind 4 + daisyUI 5: landing, lobby, game, canvas engine, FHE client ([`src/fhe`](web/src/fhe)), Zama activity panel |
+| [`docs/`](docs) | Architecture diagram and logo |
 
-Each game deploys its own `SketchRoom` and registers it in the factory.
+## What's next
 
-Run against Sepolia: put `DEPLOYER_PK`, `OPERATOR_PK`, `RPC_URL` and `NEXT_PUBLIC_RPC_URL` in `.env.sepolia` (gitignored), then:
-
-```
-set -a; source .env.sepolia; set +a
-CHAIN=fhevm npm run dev -w @sns/server      # game server + keeper on Sepolia
-npm run dev:web                             # web client (uses NEXT_PUBLIC_RPC_URL)
-SNS_CHAIN_TEST=1 npx tsx --test --test-name-pattern="on-chain turn" server/test/chain.test.ts   # e2e turn on Sepolia
-```
-
-Verified on Sepolia (Dec 10, 2026): one full turn runs end to end through the real coprocessor and relayer, in about 5 min with test timeouts. That turn covers encrypted offers, drawer-only decryption, a public length pattern, encrypted guesses with hit/miss verdicts, points and the public reveal. The server never received the correct guess in plaintext.
-
-## How the confidentiality works (contracts)
-
-- **Word offers.** `FHE.randEuint16(64)` picks N encrypted word ids, with ACL for the drawer only. The drawer user-decrypts them and maps them to the public list.
-- **strictVerify word build.** The drawer submits only a public *index* into their offers. The keeper then calls `buildWord(32)` twice, which runs `chars = select(wordId == k, charsOf(k), chars)` over the public WordBank. The drawer can't submit fake letters.
-- **Length pattern.** The pattern (`"3 5"`, `"1-5"`) comes from the encrypted id the same oblivious way, and is then **publicly decrypted** with a KMS proof (`resolvePattern`). Auto-pick therefore needs nothing from the drawer.
-- **Guesses.** Each guess is an `(euint16 id, euint8[16] chars)` pair in one encrypted input, and every guess has the same layout.
-  - `hit = eq(id, wordId)` is publicly decryptable, so the public only learns "this guess hit / missed".
-  - `close = !hit && hamming ≤ 1` is decryptable **only by the guesser**.
-- **Scoring.** Guess points use the **guess tx timestamp**, not the resolve time. The integer formula is identical to `packages/shared/src/scoring.ts`, and the tests assert they match.
-- **After a correct guess.** The guesser's wallet and session key are added to the word's ACL.
-- **Hints.** The letter position comes from `prevrandao`, then one `wordChars[p]` is made publicly decryptable. At most `letters − 2` hints are given, and none in the last 10 s.
-- **Turn end.** `wordId` is made publicly decryptable and `submitWordReveal` emits it.
-- **Permissionless keeper functions.** Anyone can call every keeper function: `autoPick`, `buildWord`, `resolvePattern`, `revealHint`/`resolveHint`, `resolveGuess`, `endTurn`, `submitWordReveal`, `nextTurn`.
-- **Measured cost.** About 9M HCU per `buildWord(16)`, so batches of 32 stay under the 20M per-tx HCU limit. A batch of 64 reverts with `HCUTransactionLimitExceeded`, which is why the list is capped at 64 words.
-
-## Status: what is real, what is mock, what was cut
-
-**Verified on-chain, end-to-end (local fhEVM mock node, `CHAIN=fhevm`)**
-
-**One full turn** is verified on `SketchRoom` through the real server and UI. Each game is deployed by the server, which seats every player in guest mode via `joinFor` and funds each player's burner session key. The keeper pushes every deadline function and posts KMS-signed public decryptions.
-
-The web client does its own crypto:
-- the drawer user-decrypts its encrypted offers and sends `chooseWord`
-- guessers encrypt `(id, chars)` and send `guess` from their session key
-- a correct guesser user-decrypts the word
-- the "close" flag is user-decrypted by the guesser only
-
-Two runs checked this:
-- **`npm run test:chain`** uses real socket clients and asserts three things:
-  - the server **never receives the correct guess in plaintext**
-  - a non-guesser's user-decrypt of the word is **rejected by the ACL**, and so is a non-drawer's decrypt of the offers
-  - verdicts, points, the drawer score and the public reveal reach every socket
-- **Three headless browsers** played a turn through the real UI. With `SNS_LOG_CHAT=1`, the only plaintext the server received was the wrong guess, sent after its on-chain "wrong" verdict.
-
-**Also tested**
-- **Contracts** (8 tests, mock):
-  - offer ACL, oblivious build equals the plaintext word, pattern decrypt
-  - close / miss / hit guesses, and word ACL before and after a correct guess
-  - session-key guesses
-  - scoring parity with the TypeScript formula
-  - hint limits and no repeated positions
-  - hidden mode
-  - votekick majority, bans and host migration
-  - multi-round play to GameOver, `playAgain`, and factory code-hash registration
-- **Local mode** (3 socket e2e tests):
-  - matchmaking and autostart, word choice and auto-pick
-  - stroke relay, and the guess routing: wrong is public, close is private, correct is hidden, plus the green channel
-  - turn end, game over and podium, votekick and reconnect
-
-**Not yet verified**
-- **Turn 2 onward through the server binding.** That covers next drawer, round change, on-chain hints reaching clients, and game over/ranking. `test:chain` includes a 2-round full-game test for this. It hasn't passed yet: every run so far was disrupted because the dev machine slept on battery mid-run. The contract-level multi-round test does pass.
-- **Sepolia + the live Zama relayer.** No keys or funded wallet were available. The code path is the same; only the instance changes, from `MockFhevmInstance` to relayer-sdk.
-
-> In **local mode the server knows the word**. It is only for UI development. Use `CHAIN=fhevm` for the confidential game.
-
-**Cut or simplified (PRD §3 "mark what you cut")**
-- **On-chain word list size.** It is 64 curated words, not 256: one `buildWord(16)` costs about 9M HCU against the 20M per-tx limit. Words are at most 16 chars, not 32.
-- **Custom words and "combination" mode** work in local mode only. Starting them on-chain is refused with a message.
-- **Per-turn scores** are plaintext on-chain, not `euint32` that is then made public; the PRD notes the inputs are already public.
-- **Factory.** It is a code-hash-checked **registry** instead of EIP-1167 clones. ZamaConfig sets up the coprocessor in the constructor, and the room is too large to embed.
-- **Players are guests in on-chain mode.** The burner session key acts as the wallet. There is no wallet-connect UI and no main-wallet → session-key signature.
-- **Votekick is off-chain** (the PRD default). The server mirrors kicks with the operator's `kick`. The on-chain `voteKick` exists and is tested.
-- **AFK.** "Drawer drew nothing for 25 s → skip" applies in local mode only. On-chain, the turn runs to its deadline.
-- **Not implemented:**
-  - Redis horizontal scaling: rooms are in-memory
-  - Postgres for reports: they go to `server/data/reports.jsonl`
-  - msgpack framing and delta-encoded points
-  - load tests
-  - every §21 extension
-- **Rate limit test.** The contract's 1-guess/s limit can't be exercised under Hardhat automine; the 40-per-turn limit is enforced in the contract.
+- **Confidential prize pots.** An optional entry stake in a confidential token (ERC-7984), with the pot paid to the top scorer.
+- **Bigger, community word packs**, each sealed in its own `WordBank`.
+- **Wallet sign-in** alongside guest session keys, so scores follow players across games.
