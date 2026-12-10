@@ -1,0 +1,20 @@
+{
+  "name": "sketch-and-seal",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w @sns/server",
+    "dev:web": "npm run dev -w @sns/web",
+    "test:contracts": "cd contracts && npx hardhat test",
+    "test:server": "npm test -w @sns/server",
+    "typecheck": "npm run typecheck -w @sns/shared && npm run typecheck -w @sns/server && npm run typecheck -w @sns/web",
+    "chain:node": "cd contracts && npx hardhat node",
+    "chain:deploy": "cd contracts && npm run sync-shared && npx hardhat run scripts/deploy.ts --network localhost",
+    "dev:server:chain": "CHAIN=fhevm npm run dev -w @sns/server",
+    "test:chain": "SNS_CHAIN_TEST=1 npm test -w @sns/server"
+  }
+}

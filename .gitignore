@@ -1,0 +1,14 @@
+node_modules/
+.next/
+contracts/artifacts/
+contracts/cache/
+contracts/shared/
+server/data/
+*.log
+.env*
+.env.sepolia
+!.env.example
+contracts/fhevmTemp/
+*.tsbuildinfo
+.DS_Store
+data/
