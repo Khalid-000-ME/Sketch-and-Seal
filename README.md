@@ -2,6 +2,10 @@
   <img src="docs/logo.svg" width="96" alt="Sketch & Seal logo">
 </p>
 
+<p align="center">
+  <img src="docs/banner.png" alt="Sketch & Seal: draw, guess, encrypted. The secret word is sealed on-chain and every guess is checked under FHE with Zama fhEVM." width="100%">
+</p>
+
 <h1 align="center">Sketch &amp; Seal</h1>
 
 <p align="center"><b>Draw, guess, encrypted.</b></p>
