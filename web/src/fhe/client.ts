@@ -15,7 +15,7 @@ let instanceP: Promise<FheLike> | null = null;
 let providerP: JsonRpcProvider | null = null;
 
 export function rpc(): JsonRpcProvider {
-  providerP ??= new JsonRpcProvider(RPC, undefined, { pollingInterval: 500 });
+  providerP ??= new JsonRpcProvider(RPC, undefined, { pollingInterval: /127\.0\.0\.1|localhost/.test(RPC) ? 500 : 2000, polling: true });
   return providerP;
 }
 

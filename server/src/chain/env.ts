@@ -35,7 +35,7 @@ export function getChainEnv(): Promise<ChainEnv> {
     const rpc = process.env.RPC_URL ?? "http://127.0.0.1:8545";
     // Hardhat's well-known account #0 is the default operator on the local node only.
     const pk = process.env.OPERATOR_PK ?? "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
-    const provider = new JsonRpcProvider(rpc, undefined, { pollingInterval: 500 });
+    const provider = new JsonRpcProvider(rpc, undefined, { pollingInterval: /127\.0\.0\.1|localhost/.test(rpc) ? 500 : 2000, polling: true });
     const chainId = Number((await provider.getNetwork()).chainId);
     const depPath = process.env.SNS_DEPLOYMENTS ?? require_.resolve(`@sns/shared/deployments/${chainId}.json`);
     const dep = JSON.parse(readFileSync(depPath, "utf8"));
@@ -49,12 +49,10 @@ export function getChainEnv(): Promise<ChainEnv> {
     const operator = new NonceManager(wallet);
     let queue: Promise<unknown> = Promise.resolve();
     const send: ChainEnv["send"] = (fn) => {
-      const run = queue.then(async () => {
-        const tx = await fn(operator);
-        return tx.wait();
-      });
-      queue = run.catch(() => operator.reset());
-      return run;
+      // Serialize only submission (nonce order); confirmations overlap, so concurrent sends share blocks.
+      const submitted = queue.then(() => fn(operator));
+      queue = submitted.catch(() => operator.reset());
+      return submitted.then((tx) => tx.wait());
     };
     const now = async () => Math.max(Math.floor(Date.now() / 1000), (await provider.getBlock("latest"))!.timestamp);
     console.log(`[chain] chainId ${chainId}, operator ${wallet.address}, WordBank ${dep.wordBank}`);
@@ -77,7 +75,8 @@ export async function deployRoom(env: ChainEnv, s: OnchainSettings): Promise<Con
     return { wait: () => room.waitForDeployment() };
   });
   const factory = new Contract(env.factory, FACTORY_ABI as never, env.operator);
-  await env.send(() => factory.register(room.target) as Promise<ContractTransactionResponse>).catch((e) => console.warn("[chain] register failed:", (e as Error).message));
+  // registry entry is informational: don't block the game on its confirmation
+  void env.send(() => factory.register(room.target) as Promise<ContractTransactionResponse>).catch((e) => console.warn("[chain] register failed:", (e as Error).message));
   return new Contract(room.target as string, ROOM_ARTIFACT.abi as never, env.operator);
 }
 
