@@ -51,7 +51,9 @@ export class ChainRoom {
     this.address = c.target as string;
     this.subscribe(c);
     cb.onDeployed(this.address);
-    for (let i = 0; i < players.length; i++) cb.onSeat(i, await this.join(players[i].sessionKey));
+    // fund + seat everyone in parallel: the txs pipeline into the same few blocks
+    const seats = await Promise.all(players.map((p) => this.join(p.sessionKey)));
+    seats.forEach((seat, i) => cb.onSeat(i, seat));
     watchRoom(this.address);
     await this.env.send(() => c.startGame());
   }
@@ -59,8 +61,7 @@ export class ChainRoom {
   /** Guest mode: the session key is both wallet and session key; the operator seats it and funds it. */
   async join(sessionKey: string): Promise<number> {
     const c = this.contract!;
-    await fund(this.env, sessionKey);
-    await this.env.send(() => c.joinFor(sessionKey, sessionKey));
+    await Promise.all([fund(this.env, sessionKey), this.env.send(() => c.joinFor(sessionKey, sessionKey))]);
     return Number(await c.seatOf(sessionKey)) - 1;
   }
 
@@ -72,34 +73,69 @@ export class ChainRoom {
 
   stop() {
     if (this.address) unwatchRoom(this.address);
-    void this.contract?.removeAllListeners();
+    clearInterval(this.pollTimer);
   }
 
+  private pollTimer?: NodeJS.Timeout;
+
+  /**
+   * Own getLogs poller instead of ethers' filter subscriptions: public load-balanced RPCs drop
+   * eth_newFilter ids ("filter not found") and lagging nodes return "invalid block range", both of
+   * which silently stalled or crashed the ethers subscriber. Errors here are retried next tick.
+   */
   private subscribe(c: Contract) {
     const h = this.hooks;
-    // Chain clocks drift from wall time (Hardhat bumps the timestamp per block), so convert a chain deadline
-    // into wall-clock ms using the timestamp of the block that emitted the event.
-    const ms = async (deadline: bigint, ev: { log: EventLog }) => {
-      const blk = await ev.log.getBlock();
-      return Date.now() + (Number(deadline) - blk.timestamp) * 1000;
+    const provider = c.runner!.provider!;
+    const addr = this.address!;
+    const local = /127\.0\.0\.1|localhost/.test(process.env.RPC_URL ?? "127.0.0.1");
+    let next = -1;
+    let running = false;
+    const seen = new Set<string>(); // overlap re-scans catch logs a lagging node missed
+    const handle = async (name: string, a: any[], blockNumber: number) => {
+      const ms = async (deadline: bigint) => {
+        const blk = await provider.getBlock(blockNumber);
+        return Date.now() + (Number(deadline) - (blk?.timestamp ?? Math.floor(Date.now() / 1000))) * 1000;
+      };
+      switch (name) {
+        case "ChoosingStarted":
+          if (Number(a[0]) <= this.lastTurnId) return;
+          this.lastTurnId = Number(a[0]);
+          return h.onChoosing(Number(a[1]), await ms(a[2]), Number(await c.round()));
+        case "DrawingStarted": return h.onDrawing(bytes32ToPattern(a[2]) || null, await ms(a[3]));
+        case "GuessSubmitted": return h.onGuessSubmitted(Number(a[1]));
+        case "GuessResolved": return h.onGuessResolved(Number(a[1]), a[2], Number(a[3]));
+        case "HintRevealed": return h.onHint(Number(a[1]), codeChar(Number(a[2])));
+        case "TurnEnded": return h.onTurnEnded(Number(a[1]), Number(a[2]), a[3] !== "0x" + "0".repeat(64));
+        case "WordRevealed": return h.onWordRevealed(WORDS_EN[Number(a[1])] ?? "?");
+        case "GameOver": return h.onGameOver();
+      }
     };
-    c.on("ChoosingStarted", async (turnId: bigint, seat: bigint, deadline: bigint, ev: { log: EventLog }) => {
-      if (Number(turnId) <= this.lastTurnId) return;
-      this.lastTurnId = Number(turnId);
-      h.onChoosing(Number(seat), await ms(deadline, ev), Number(await c.round()));
-    });
-    c.on("DrawingStarted", async (_t: bigint, _seat: bigint, pattern: string, deadline: bigint, ev: { log: EventLog }) => {
-      const p = bytes32ToPattern(pattern);
-      h.onDrawing(p || null, await ms(deadline, ev));
-    });
-    c.on("GuessSubmitted", (_i: bigint, seat: bigint) => h.onGuessSubmitted(Number(seat)));
-    c.on("GuessResolved", (_i: bigint, seat: bigint, hit: boolean, points: bigint) => h.onGuessResolved(Number(seat), hit, Number(points)));
-    c.on("HintRevealed", (_t: bigint, pos: bigint, code: bigint) => h.onHint(Number(pos), codeChar(Number(code))));
-    c.on("TurnEnded", (_t: bigint, seat: bigint, pts: bigint, wordHandle: string) =>
-      h.onTurnEnded(Number(seat), Number(pts), wordHandle !== "0x" + "0".repeat(64)),
-    );
-    c.on("WordRevealed", (_t: bigint, id: bigint) => h.onWordRevealed(WORDS_EN[Number(id)] ?? "?"));
-    c.on("GameOver", () => h.onGameOver());
+    const tick = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const head = await provider.getBlockNumber();
+        if (next < 0) next = Math.max(0, head - 5);
+        if (head >= next) {
+          const to = Math.min(head, next + 499);
+          const logs = await provider.getLogs({ address: addr, fromBlock: Math.max(0, next - 4), toBlock: to });
+          for (const log of logs) {
+            const key = `${log.transactionHash}:${log.index}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const parsed = c.interface.parseLog(log);
+            if (parsed) await handle(parsed.name, [...parsed.args], log.blockNumber).catch((e) => console.warn(`[chain] ${parsed.name}:`, (e as Error).message?.slice(0, 120)));
+          }
+          next = to + 1;
+        }
+      } catch (e) {
+        console.warn("[chain] poll:", (e as Error).message?.slice(0, 100));
+      } finally {
+        running = false;
+      }
+    };
+    this.pollTimer = setInterval(tick, local ? 500 : 2500);
+    void tick();
   }
 }
 
