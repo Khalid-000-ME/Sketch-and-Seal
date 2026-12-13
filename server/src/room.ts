@@ -32,6 +32,7 @@ export interface Player {
   disconnectTimer?: NodeJS.Timeout;
   sessionKey?: string; // burner address (fhevm mode)
   chainSeat?: number; // seat index inside SketchRoom
+  bot?: boolean; // test bots connect with ?bot=1; humans are seated (and so draw) first
 }
 
 interface Turn {
@@ -158,6 +159,7 @@ export class Room {
       joinRound: this.state === "IN_GAME" ? this.round : 0,
       lastActiveTurn: this.turn.id,
       isGuest: true,
+      bot: sock.handshake?.query?.bot === "1",
       chatTimes: [],
       sessionKey: typeof sessionKey === "string" && /^0x[0-9a-fA-F]{40}$/.test(sessionKey) ? sessionKey : undefined,
     };
@@ -290,7 +292,8 @@ export class Room {
     const chain = new ChainRoom(this.chainHooks()); // fresh contract per game
     this.chain?.stop();
     this.chain = chain;
-    const ps = this.active;
+    // chain seat 0 draws first: seat humans before bots
+    const ps = [...this.active].sort((a, b) => Number(!!a.bot) - Number(!!b.bot));
     this.system("Sealing a new game on-chain…", "grey");
     chain
       .start(this.settings, ps.map((p) => ({ sessionKey: p.sessionKey! })), {
