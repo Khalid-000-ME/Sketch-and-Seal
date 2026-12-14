@@ -465,7 +465,8 @@ export class Room {
     const t = this.turn;
     const at = t.deadline - this.ms(10_000);
     const tick = () => {
-      if (this.turn !== t || t.state !== "DRAWING") return;
+      // stop at the deadline: on-chain the turn end lands a few blocks later, and ticking past 0 looked broken
+      if (this.turn !== t || t.state !== "DRAWING" || Date.now() >= t.deadline) return;
       this.broadcast("sound", { name: "tick" });
       this.tickTimer = setTimeout(tick, this.ms(1000));
     };

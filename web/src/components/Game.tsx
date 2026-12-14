@@ -82,7 +82,12 @@ function TopBar() {
         <span className="absolute -top-2 left-1 w-3 h-3 rounded-full bg-neutral" /><span className="absolute -top-2 right-1 w-3 h-3 rounded-full bg-neutral" />
       </div>
       <div className="font-display text-lg sm:text-2xl whitespace-nowrap">Round {Math.max(1, room.round)} of {room.settings.rounds}</div>
-      <div className="flex-1 flex justify-center">{center}</div>
+      <div className="flex-1 flex flex-col items-center">
+        {center}
+        {room.adapter === "fhevm" && t.state === "DRAWING" && t.deadline > 0 && left === 0 && (
+          <span className="text-xs text-secondary font-semibold mt-0.5 animate-pulse">Time's up: sealing the result on-chain…</span>
+        )}
+      </div>
       {room.adapter === "fhevm" ? <span className="badge badge-secondary hidden sm:inline-flex" title={room.chainAddress ?? ""}><Icon name="lock" size={14} /> fhEVM</span> : <span className="badge badge-ghost hidden sm:inline-flex" title="Local dev adapter: the server checks guesses">local</span>}
       <button className="btn btn-ghost btn-circle text-2xl" title={muted ? "Unmute sounds" : "Mute sounds"} onClick={() => { setMuted(!muted); setM(!muted); }}><Icon name={muted ? "mute" : "sound"} size={28} /></button>
     </div>
