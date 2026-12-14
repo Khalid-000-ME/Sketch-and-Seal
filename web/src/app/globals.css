@@ -50,8 +50,10 @@ body {
 
 html {
   background:
-    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.22) 1.5px, transparent 0) 0 0 / 22px 22px,
-    linear-gradient(135deg, #ff9a5a 0%, #ff5f7e 45%, #8a4dff 100%) fixed;
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.14) 1.5px, transparent 0) 0 0 / 24px 24px,
+    radial-gradient(ellipse 70% 60% at 8% 0%, rgb(255 196 120 / 0.55), transparent 70%) fixed,
+    radial-gradient(ellipse 60% 70% at 100% 100%, rgb(76 92 255 / 0.55), transparent 70%) fixed,
+    linear-gradient(140deg, #ff8a5c 0%, #f2547c 38%, #c04fc8 68%, #7a4dff 100%) fixed;
 }
 
 .font-display {
