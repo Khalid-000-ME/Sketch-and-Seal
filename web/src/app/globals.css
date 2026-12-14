@@ -49,7 +49,8 @@ body {
 }
 
 html {
-  background: #ff7849; /* solid, no gradient */
+  /* flat illustrated backdrop: solid-colour shapes on deep violet (web/public/bg.svg), no gradients */
+  background: #4a3aa8 url("/bg.svg") center / cover no-repeat fixed;
 }
 
 .font-display {

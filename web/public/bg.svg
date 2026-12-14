@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <!-- Flat backdrop: big, borderless, overlapping solid shapes on deep violet. No gradients, no outlines. -->
+  <rect width="1600" height="1000" fill="#4a3aa8"/>
+
+  <!-- top-left: sun + arch + pill -->
+  <circle cx="60" cy="40" r="230" fill="#ff6b4a"/>
+  <circle cx="110" cy="400" r="190" fill="#ffb020"/>
+  <circle cx="250" cy="130" r="110" fill="#ff8fb1"/>
+  <rect x="-60" y="300" width="300" height="120" rx="60" fill="#13c4a3"/>
+
+  <!-- top-right: stacked quarter discs -->
+  <circle cx="1600" cy="0" r="330" fill="#13c4a3"/>
+  <circle cx="1600" cy="0" r="210" fill="#3aa0ff"/>
+  <circle cx="1390" cy="250" r="95" fill="#ffb020"/>
+  <rect x="1210" y="-60" width="150" height="260" rx="75" fill="#ff8fb1" transform="rotate(-25 1285 70)"/>
+
+  <!-- bottom-left: big wave block + circle -->
+  <path d="M-40 1000 V760 q110 -90 220 0 t220 0 t220 0 V1000 z" fill="#3aa0ff"/>
+  <circle cx="150" cy="740" r="140" fill="#ffb020"/>
+  <circle cx="420" cy="1000" r="170" fill="#ff6b4a"/>
+
+  <!-- bottom-right: arch + blob + dot -->
+  <path d="M1180 1000 a230 230 0 0 1 460 0 z" fill="#ff8fb1"/>
+  <circle cx="1560" cy="700" r="190" fill="#ff6b4a"/>
+  <rect x="1060" y="820" width="260" height="110" rx="55" fill="#13c4a3" transform="rotate(-12 1190 875)"/>
+  <circle cx="1400" cy="880" r="70" fill="#ffb020"/>
+
+  <!-- quiet mid-edge accents -->
+  <circle cx="-40" cy="560" r="90" fill="#6a5ae0"/>
+  <circle cx="1650" cy="440" r="110" fill="#6a5ae0"/>
+</svg>
