@@ -35,10 +35,11 @@ async function tick(env: ChainEnv, addr: string) {
   const c = new Contract(addr, ROOM_ARTIFACT.abi as never, env.operator);
   const tx = (fn: () => Promise<unknown>) => env.send(fn as never);
   try {
-    if (Number(await c.roomState()) !== 1) return; // InGame only
-    const now = await env.now();
-    const state = Number(await c.turnState());
-    const deadline = Number(await c.phaseDeadline());
+    // one round of parallel reads instead of four sequential round-trips
+    const [roomState, now, stateB, deadlineB] = await Promise.all([c.roomState(), env.now(), c.turnState(), c.phaseDeadline()]);
+    if (Number(roomState) !== 1) return; // InGame only
+    const state = Number(stateB);
+    const deadline = Number(deadlineB);
     if (state === TS.Choosing && now > deadline) await tx(() => c.autoPick());
     else if (state === TS.Building) await tx(() => c.buildWord(BUILD_BATCH));
     else if (state === TS.PatternPending) {
@@ -46,15 +47,17 @@ async function tick(env: ChainEnv, addr: string) {
       await tx(() => c.resolvePattern(d.cleartexts, d.proof));
     } else if (state === TS.Drawing || state === TS.TurnEnd) {
       // resolve every unresolved guess (late verdicts are recorded but score nothing)
+      // decrypt every unresolved verdict in parallel, then pipeline the resolve txs into the same block
       const n = Number(await c.pendingCount());
-      for (let i = nextGuess.get(addr) ?? 0; i < n; i++) {
-        const g = await c.pending(i);
-        if (!g.resolved) {
-          const [hit] = await c.pendingHandles(i);
-          const d = await publicDecrypt(env, hit);
-          await tx(() => c.resolveGuess(i, d.cleartexts, d.proof));
-        }
-        nextGuess.set(addr, i + 1);
+      const from = nextGuess.get(addr) ?? 0;
+      if (n > from) {
+        const idx = Array.from({ length: n - from }, (_, k) => from + k);
+        const open = (await Promise.all(idx.map(async (i) => ((await c.pending(i)).resolved ? -1 : i)))).filter((i) => i >= 0);
+        const proofs = await Promise.all(open.map(async (i) => publicDecrypt(env, (await c.pendingHandles(i))[0])));
+        const sent = open.map((i, k) => tx(() => c.resolveGuess(i, proofs[k].cleartexts, proofs[k].proof)));
+        const results = await Promise.allSettled(sent);
+        const failed = results.findIndex((r) => r.status === "rejected" && !/resolved/.test(String((r.reason as Error)?.message)));
+        nextGuess.set(addr, failed < 0 ? n : open[failed]);
       }
       if (state === TS.Drawing) {
         if (await c.hintPending()) {
@@ -85,5 +88,5 @@ export async function startKeeper() {
   console.log(`[keeper] running as ${env.operatorAddress}`);
   setInterval(() => {
     for (const a of watched) void tick(env, a);
-  }, Number(process.env.SNS_KEEPER_MS ?? 1000));
+  }, Number(process.env.SNS_KEEPER_MS ?? 750));
 }
