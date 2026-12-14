@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 export default {
   transpilePackages: ["@sns/shared"],
   reactStrictMode: true,
+  devIndicators: false, // hide the dev-mode "N" badge (it showed up in demo recordings)
   webpack(config, { isServer }) {
     if (!isServer) {
       // @fhevm/mock-utils imports the node build of relayer-sdk; the web build exposes the same helpers.
