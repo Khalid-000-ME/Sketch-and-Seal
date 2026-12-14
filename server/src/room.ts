@@ -368,6 +368,11 @@ export class Room {
         if (d && drawerPoints > 0) { d.score += drawerPoints; t.gains.set(d.seat, drawerPoints); }
         this.clearTimers();
         t.state = "TURN_END";
+        // stop every client's clock now; the word reveal needs one more KMS decrypt + block
+        const all = this.eligibleGuessers().length;
+        const reason = t.guessed.length && t.guessed.length >= all ? "Everyone guessed the word!" : "Time is up!";
+        this.broadcast("turnClosing", { reason });
+        this.broadcastPlayers();
         if (!willReveal) this.emitTurnEnd("");
       },
       onWordRevealed: (word) => this.emitTurnEnd(word),

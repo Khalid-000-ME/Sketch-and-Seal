@@ -43,6 +43,7 @@ function TopBar() {
   const now = useNow();
   const [muted, setM] = useState(false);
   useEffect(() => setM(isMuted()), []);
+  const turnEndShown = useGame((s) => !!s.turnEnd);
   const t = room.turn;
   const left = t.state === "CHOOSING" || t.state === "DRAWING" ? Math.max(0, Math.ceil((t.deadline - now) / 1000)) : 0;
   const drawer = room.players.find((p) => p.seat === t.drawerSeat);
@@ -84,6 +85,9 @@ function TopBar() {
       <div className="font-display text-lg sm:text-2xl whitespace-nowrap">Round {Math.max(1, room.round)} of {room.settings.rounds}</div>
       <div className="flex-1 flex flex-col items-center">
         {center}
+        {room.adapter === "fhevm" && t.state === "TURN_END" && !turnEndShown && (
+          <span className="text-xs text-secondary font-semibold mt-0.5 animate-pulse">Turn over: revealing the word on-chain…</span>
+        )}
         {room.adapter === "fhevm" && t.state === "DRAWING" && t.deadline > 0 && left === 0 && (
           <span className="text-xs text-secondary font-semibold mt-0.5 animate-pulse">Time's up: sealing the result on-chain…</span>
         )}

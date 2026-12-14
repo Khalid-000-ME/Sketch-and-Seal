@@ -220,6 +220,10 @@ export function getSocket(): GameSocket {
   s.on("hint", ({ pos, char, pattern }) =>
     patchRoom((r) => ({ turn: { ...r.turn, pattern: pattern ?? r.turn.pattern, revealed: { ...r.turn.revealed, [pos]: char } } })),
   );
+  s.on("turnClosing", ({ reason }) => {
+    if (get().room?.adapter === "fhevm") chainLog(`${reason} Turn closed on-chain; revealing the word…`, "tx");
+    patchRoom((r) => ({ turn: { ...r.turn, state: "TURN_END" } }));
+  });
   s.on("turnEnd", (te) => {
     if (get().room?.adapter === "fhevm") chainLog(`Turn over — word publicly decrypted: "${te.word}"`, "dec");
     set({ turnEnd: te, offers: null });

@@ -156,6 +156,8 @@ export interface ServerToClient {
   closeGuess: (p: { text: string }) => void;
   hint: (p: { pos: number; char: string; pattern?: string }) => void;
   turnEnd: (p: { word: string; gains: TurnGain[]; likes: number; dislikes: number; reason: string }) => void;
+  /** On-chain: the contract closed the turn; the word's public reveal follows in a block or two. */
+  turnClosing: (p: { reason: string }) => void;
   roundStart: (p: { round: number }) => void;
   gameOver: (p: { ranking: { seat: number; name: string; score: number; avatar: Avatar }[] }) => void;
   voteKickUpdate: (p: { targetSeat: number; votes: number; needed: number }) => void;
