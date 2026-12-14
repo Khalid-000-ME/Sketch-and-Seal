@@ -5,10 +5,10 @@ import { Avatar } from "./Avatar";
 export function Logo({ small = false }: { small?: boolean }) {
   return (
     <div className={`flex items-center gap-3 select-none ${small ? "" : "flex-col sm:flex-row"}`}>
-      <svg viewBox="0 0 64 64" width={small ? 40 : 72} height={small ? 40 : 72} aria-hidden>
-        <path d="M32 3 l7 6 9-2 3 9 9 3-2 9 6 7-6 7 2 9-9 3-3 9-9-2-7 6-7-6-9 2-3-9-9-3 2-9-6-7 6-7-2-9 9-3 3-9 9 2z" fill="#ef4459" stroke="#2b1d2f" strokeWidth="3" strokeLinejoin="round" />
+      <svg viewBox="-3 -3 70 70" width={small ? 40 : 72} height={small ? 40 : 72} aria-hidden>
+        <path d="M32 0 l7 6 9-2 3 9 9 3-2 9 6 7-6 7 2 9-9 3-3 9-9-2-7 6-7-6-9 2-3-9-9-3 2-9-6-7 6-7-2-9 9-3 3-9 9 2z" fill="#ef4459" stroke="#2b1d2f" strokeWidth="3" strokeLinejoin="round" />
         <circle cx="32" cy="32" r="15" fill="#c92f45" stroke="#2b1d2f" strokeWidth="2" />
-        <path d="M24 38 l14-14 4 4-14 14-6 2z" fill="#ffd23f" stroke="#2b1d2f" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M24.5 35.5 l14-14 4 4-14 14-6 2z" fill="#ffd23f" stroke="#2b1d2f" strokeWidth="2" strokeLinejoin="round" />
       </svg>
       <h1
         className={`font-display font-black tracking-tight text-white ${small ? "text-3xl" : "text-5xl sm:text-7xl"}`}
