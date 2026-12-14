@@ -255,6 +255,10 @@ export async function sendChat(text: string) {
   const candidate = r.adapter === "fhevm" && r.turn.state === "DRAWING" && self && !self.guessed && r.turn.drawerSeat !== r.you &&
     (r.turn.pattern ? fitsPattern(t, r.turn.pattern) : normalize(t).length > 0);
   if (!candidate) return void getSocket().emit("chat", { text: t });
+  // the contract rejects guesses mined after the deadline: say so instead of sending a doomed tx
+  if (Date.now() > r.turn.deadline - 3000) {
+    return pushChat({ id: localMsg--, text: `Time's up: '${t}' wasn't sent`, channel: "private", color: "orange" });
+  }
   const id = localMsg--;
   pushChat({ id, from: r.you, name: self?.name, text: t, channel: "private", color: "grey", pending: true });
   chainLog(`Encrypting guess "${t}" in your browser → submitGuess tx`, "enc");
@@ -268,9 +272,11 @@ export async function sendChat(text: string) {
       verdict.closeP?.then((close) => close && pushChat({ id: localMsg--, text: `'${t}' is close!`, channel: "private", color: "orange" })).catch(() => {});
     } else set({ myWord: verdict.word ?? normalize(t) });
   } catch (e) {
-    set((s) => ({ chat: s.chat.filter((m) => m.id !== id) }));
-    chainLog("Encrypted guess failed", "err");
-    toast(`Guess failed: ${(e as Error).message}`, "error");
+    // keep the guess visible, marked as not counted, instead of silently dropping it
+    const msg = (e as { shortMessage?: string; message?: string }).shortMessage ?? (e as Error).message ?? "";
+    const why = /not drawing|deadline|ended/i.test(msg) ? "the turn ended before it landed" : "the transaction failed";
+    set((s) => ({ chat: s.chat.map((m) => (m.id === id ? { ...m, pending: false, color: "red", text: `'${t}' didn't count: ${why}` } : m)) }));
+    chainLog(`Encrypted guess failed: ${msg.slice(0, 60)}`, "err");
   }
 }
 
@@ -283,9 +289,9 @@ export async function chooseWord(index: number) {
   const addr = r.chainAddress;
   set({ offers: null, myWord: offers?.words[index] ?? null });
   try {
-    const { roomContract } = await import("@/fhe/client");
+    const { roomContract, submitTx } = await import("@/fhe/client");
     chainLog(`chooseWord(${index}) tx — the word stays an encrypted handle`, "tx");
-    await (await roomContract(addr).chooseWord(index)).wait();
+    await (await submitTx(() => roomContract(addr).chooseWord(index))).wait();
     chainLog("Word sealed on-chain", "ok");
     toast("Word sealed on-chain", "success");
   } catch (e) {
