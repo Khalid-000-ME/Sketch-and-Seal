@@ -14,7 +14,12 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="sketchseal" className={`${display.variable} ${body.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <p className="fixed bottom-0 inset-x-0 py-1 text-center text-xs font-semibold text-[#fff7e6] bg-[#1d1640] pointer-events-none z-50">
+          This project is not audited, endorsed or operated by Zama. Use at your own risk.
+        </p>
+      </body>
     </html>
   );
 }

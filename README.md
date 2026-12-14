@@ -10,6 +10,8 @@
 
 <p align="center"><b>Draw, guess, encrypted.</b></p>
 
+> **Disclaimer:** This project is not audited, endorsed or operated by Zama. Use at your own risk.
+
 Sketch & Seal is a multiplayer draw-and-guess game. One player draws a secret word while the others race to guess it in chat. The secret word and every guess check live on-chain under **Zama fhEVM**, so nobody can read the word or copy a correct guess: not the other players, not the game server, not anyone watching the chain.
 
 ## Proof it runs
