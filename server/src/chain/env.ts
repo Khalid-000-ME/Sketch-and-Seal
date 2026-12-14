@@ -35,7 +35,7 @@ export function getChainEnv(): Promise<ChainEnv> {
     const rpc = process.env.RPC_URL ?? "http://127.0.0.1:8545";
     // Hardhat's well-known account #0 is the default operator on the local node only.
     const pk = process.env.OPERATOR_PK ?? "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
-    const provider = new JsonRpcProvider(rpc, undefined, { pollingInterval: /127\.0\.0\.1|localhost/.test(rpc) ? 500 : 2000, polling: true });
+    const provider = new JsonRpcProvider(rpc, undefined, { pollingInterval: /127\.0\.0\.1|localhost/.test(rpc) ? 500 : 1000, polling: true });
     const chainId = Number((await provider.getNetwork()).chainId);
     const depPath = process.env.SNS_DEPLOYMENTS ?? require_.resolve(`@sns/shared/deployments/${chainId}.json`);
     const dep = JSON.parse(readFileSync(depPath, "utf8"));
@@ -76,7 +76,10 @@ export async function deployRoom(env: ChainEnv, s: OnchainSettings): Promise<Con
   });
   const factory = new Contract(env.factory, FACTORY_ABI as never, env.operator);
   // registry entry is informational: don't block the game on its confirmation
-  void env.send(() => factory.register(room.target) as Promise<ContractTransactionResponse>).catch((e) => console.warn("[chain] register failed:", (e as Error).message));
+  // dry-run first so a revert never enters the nonce queue (a failed send there can desync pipelined nonces)
+  void factory.register.staticCall(room.target)
+    .then(() => env.send(() => factory.register(room.target) as Promise<ContractTransactionResponse>))
+    .catch((e) => console.warn("[chain] register skipped:", ((e as { shortMessage?: string }).shortMessage ?? (e as Error).message).slice(0, 80)));
   return new Contract(room.target as string, ROOM_ARTIFACT.abi as never, env.operator);
 }
 
