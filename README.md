@@ -188,7 +188,7 @@ npm run dev:web             # terminal 3: http://localhost:3000
 **On Sepolia** (real Zama coprocessor and relayer). The contracts are already deployed (`packages/shared/deployments/11155111.json`), so you only need a funded operator key. Create `.env.sepolia`:
 
 ```bash
-OPERATOR_PK=0x...            # server key with ~0.1 Sepolia ETH (each player gets 0.01 for gas); deploys each game room and funds players' session keys
+OPERATOR_PK=0x...            # server key with ~0.05 Sepolia ETH (each player gets 0.002 for gas, set SNS_FUND_ETH to change); deploys each game room and funds players' session keys
 RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
 NEXT_PUBLIC_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
 ```

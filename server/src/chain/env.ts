@@ -86,7 +86,9 @@ export async function deployRoom(env: ChainEnv, s: OnchainSettings): Promise<Con
 /** Sponsor endpoint (PRD §17.3): fund a burner session key so it can send guess / chooseWord txs. */
 export async function fund(env: ChainEnv, address: string) {
   const bal = await env.provider.getBalance(address);
-  const target = parseEther(env.chainId === 31337 ? "1" : "0.01");
+  // Sepolia gas is cheap (≈0.001 gwei lately): a whole game of guesses costs far less than 0.002 ETH.
+  // Override with SNS_FUND_ETH if gas spikes.
+  const target = parseEther(env.chainId === 31337 ? "1" : (process.env.SNS_FUND_ETH ?? "0.002"));
   if (bal >= target / 2n) return;
   await env.send((op) => op.sendTransaction({ to: address, value: target }));
 }
