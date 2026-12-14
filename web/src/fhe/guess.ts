@@ -4,7 +4,7 @@
  */
 import type { RoomSnapshot } from "@sns/shared";
 import { decodeChars, MAX_CHARS } from "@sns/shared";
-import { encryptGuess, fheInstance, roomContract, userDecrypt } from "./client";
+import { encryptGuess, fheInstance, roomContract, submitTx, userDecrypt } from "./client";
 
 export interface Verdict { hit: boolean; close: boolean; word?: string; closeP?: Promise<boolean> }
 
@@ -17,7 +17,8 @@ export async function submitEncryptedGuess(
   const addr = room.chainAddress;
   const c = roomContract(addr);
   const enc = await encryptGuess(addr, text);
-  const tx = await c.guess(enc.handles[0], enc.handles.slice(1), enc.inputProof);
+  const tx = await submitTx(() => c.guess(enc.handles[0], enc.handles.slice(1), enc.inputProof));
+  if (!tx) throw new Error("guess not sent");
   const rc = await tx.wait();
   const ev = rc.logs.map((l: { topics: string[]; data: string }) => { try { return c.interface.parseLog(l); } catch { return null; } })
     .find((e: { name?: string } | null) => e?.name === "GuessSubmitted");

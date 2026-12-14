@@ -5,7 +5,7 @@
  * Exercised end-to-end against a local fhEVM mock node (MockFhevmInstance). The Sepolia branch
  * (relayer-sdk) uses the same calls but has not been run against the live relayer.
  */
-import { Contract, JsonRpcProvider, Wallet } from "ethers";
+import { Contract, JsonRpcProvider, NonceManager, Wallet } from "ethers";
 import { MAX_CHARS, GUESS_SENTINEL_ID, encodeChars, decodeChars, wordIdOf, WORDS_EN } from "@sns/shared";
 import { createMockFhe, toHex, type FheLike } from "@sns/shared/src/fhe";
 import SketchRoomArtifact from "@sns/shared/abi/SketchRoom.json";
@@ -59,7 +59,24 @@ export function sessionWallet(): Wallet {
   return new Wallet(pk, rpc());
 }
 
-export function roomContract(address: string, signer = sessionWallet()) {
+/**
+ * One nonce-tracking signer per tab, with submissions serialized: two quick guesses used to grab the
+ * same nonce from the RPC and the second one failed silently.
+ */
+let txSigner: NonceManager | null = null;
+let txQueue: Promise<unknown> = Promise.resolve();
+export function sessionSigner(): NonceManager {
+  txSigner ??= new NonceManager(sessionWallet());
+  return txSigner;
+}
+/** Run a tx submission in order; on failure resync the nonce from the chain. Returns the sent tx. */
+export function submitTx<T>(send: () => Promise<T>): Promise<T> {
+  const run = txQueue.then(send);
+  txQueue = run.catch(() => sessionSigner().reset());
+  return run;
+}
+
+export function roomContract(address: string, signer: Wallet | NonceManager = sessionSigner()) {
   return new Contract(address, SketchRoomArtifact.abi, signer);
 }
 
@@ -126,7 +143,7 @@ export async function decryptOffers(contractAddress: string, n: number): Promise
   };
   let words = await read();
   if (new Set(words).size < words.length && !(await c.rerolled())) {
-    await (await c.rerollOffers()).wait();
+    await (await submitTx(() => c.rerollOffers())).wait();
     words = await read();
   }
   return words;
