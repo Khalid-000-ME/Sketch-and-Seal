@@ -178,29 +178,39 @@ npm install
 
 ```bash
 npm run chain:node          # terminal 1: Hardhat node with the fhEVM mock
-npm run chain:deploy        # WordBank + factory → packages/shared/deployments/31337.json
+npm run chain:deploy        # WordBank + factory → 31337.json, then re-exports the ABIs for the mock
 npm run dev:server:chain    # terminal 2: game server + keeper (CHAIN=fhevm)
 npm run dev:web             # terminal 3: http://localhost:3000
 ```
 
-**On Sepolia** (real Zama coprocessor and relayer). Create `.env.sepolia`:
+`chain:deploy` rewrites `packages/shared/abi/` with a build for the local mock: the fhEVM Hardhat plugin compiles each network's Zama addresses into the bytecode. Run `git checkout packages/shared/abi` before switching to Sepolia.
+
+**On Sepolia** (real Zama coprocessor and relayer). The contracts are already deployed (`packages/shared/deployments/11155111.json`), so you only need a funded operator key. Create `.env.sepolia`:
 
 ```bash
-DEPLOYER_PK=0x...            # funded Sepolia key
-OPERATOR_PK=0x...            # server key; funds players' session keys
+OPERATOR_PK=0x...            # server key with ~0.1 Sepolia ETH (each player gets 0.01 for gas); deploys each game room and funds players' session keys
 RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
-SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
 NEXT_PUBLIC_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
 ```
 
 ```bash
 set -a; source .env.sepolia; set +a
-(cd contracts && npx hardhat run scripts/deploy.ts --network sepolia && npm run export-abi)
-CHAIN=fhevm npm run dev -w @sns/server
-npm run dev:web
+CHAIN=fhevm npm run dev -w @sns/server   # terminal 1
+npm run dev:web                          # terminal 2: http://localhost:3000
 ```
 
-Any chain other than 31337 switches the server and the browser from the mock to `@zama-fhe/relayer-sdk`'s `SepoliaConfig`.
+Any chain other than 31337 switches the server and the browser from the mock to `@zama-fhe/relayer-sdk`'s `SepoliaConfig`. Each on-chain step waits for a Sepolia block, so a game setup takes about a minute and each guess about 15–30 seconds.
+
+**Play against bots** (works on the local node and on Sepolia). With the server and web app running, in another terminal:
+
+```bash
+set -a; source .env.sepolia; set +a      # skip on the local node
+npm run bots                             # 4 bots; prints an invite link
+```
+
+Open the printed link and join: you are seated first, so you draw first, and the game starts 5 seconds after you join. The bots play exactly like the web client: each has its own burner session key, decrypts its own word offers, draws doodles, and sends encrypted guesses that only appear in chat after the contract says “miss”. For a different count, run `cd server && npx tsx scripts/chainbots.ts 2`.
+
+To redeploy the contracts yourself, add a funded `DEPLOYER_PK` and `SEPOLIA_RPC_URL`, then run `(cd contracts && npx hardhat run scripts/deploy.ts --network sepolia && npm run export-abi)`.
 
 **Tests**
 
