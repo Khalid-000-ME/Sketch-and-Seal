@@ -6,7 +6,7 @@ import type { RoomSnapshot } from "@sns/shared";
 import { decodeChars, MAX_CHARS } from "@sns/shared";
 import { encryptGuess, fheInstance, roomContract, userDecrypt } from "./client";
 
-export interface Verdict { hit: boolean; close: boolean; word?: string }
+export interface Verdict { hit: boolean; close: boolean; word?: string; closeP?: Promise<boolean> }
 
 export async function submitEncryptedGuess(
   room: RoomSnapshot,
@@ -24,15 +24,22 @@ export async function submitEncryptedGuess(
   const idx = Number(ev.args.pendingIdx);
   onPending(idx, ev.args.hitHandle); // ciphertext reference only
 
-  // wait for the keeper (or anyone) to post the verdict; polling avoids missing an event that fired early
+  // wait for the keeper (or anyone) to post the verdict. The resolve tx emits the public hit bit in
+  // GuessResolved, so read it from the log instead of a second KMS public-decrypt round trip.
+  const fromBlock = rc.blockNumber;
   const t0 = Date.now();
-  while (!(await c.pending(idx)).resolved) {
+  let hit: boolean | undefined;
+  while (hit === undefined) {
     if (Date.now() - t0 > 120_000) throw new Error("verdict timeout");
-    await new Promise((r) => setTimeout(r, 700));
+    const logs = await c.queryFilter(c.filters.GuessResolved(idx), fromBlock).catch(() => []);
+    const ev = logs.find((l) => "args" in l) as { args: { hit: boolean } } | undefined;
+    if (ev) hit = ev.args.hit;
+    else if ((await c.pending(idx)).resolved) {
+      const fhe = await fheInstance(); // fallback: lagging node didn't serve the log yet
+      const [hitHandle] = await c.pendingHandles(idx);
+      hit = (await fhe.publicDecrypt([hitHandle])).clearValues[hitHandle] === true;
+    } else await new Promise((r) => setTimeout(r, 700));
   }
-  const fhe = await fheInstance();
-  const [hitHandle] = await c.pendingHandles(idx);
-  const hit = (await fhe.publicDecrypt([hitHandle])).clearValues[hitHandle] === true; // hit is public (bool only)
 
   if (hit) {
     // ACL now includes us → decrypt the word to show it in the top bar
@@ -41,7 +48,7 @@ export async function submitEncryptedGuess(
     const clear = await userDecrypt(addr, chars);
     return { hit, close: false, word: decodeChars(chars.map((h) => Number(clear[h] ?? 0))) };
   }
-  const [, closeHandle] = await c.pendingHandles(idx);
-  const close = (await userDecrypt(addr, [closeHandle]))[closeHandle] === true;
-  return { hit, close };
+  // the "close" hint is private: decrypt it after the miss is returned, so the miss publishes immediately
+  const closeP = c.pendingHandles(idx).then(([, closeHandle]: string[]) => userDecrypt(addr, [closeHandle]).then((r) => r[closeHandle] === true));
+  return { hit, close: false, closeP };
 }

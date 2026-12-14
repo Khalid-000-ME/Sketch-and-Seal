@@ -15,7 +15,7 @@ let instanceP: Promise<FheLike> | null = null;
 let providerP: JsonRpcProvider | null = null;
 
 export function rpc(): JsonRpcProvider {
-  providerP ??= new JsonRpcProvider(RPC, undefined, { pollingInterval: /127\.0\.0\.1|localhost/.test(RPC) ? 500 : 2000, polling: true });
+  providerP ??= new JsonRpcProvider(RPC, undefined, { pollingInterval: /127\.0\.0\.1|localhost/.test(RPC) ? 500 : 1000, polling: true });
   return providerP;
 }
 
@@ -63,9 +63,15 @@ export function roomContract(address: string, signer = sessionWallet()) {
   return new Contract(address, SketchRoomArtifact.abi, signer);
 }
 
+/** Load the FHE instance early, and pre-sign the room's decrypt permit once its contract exists. */
+export async function prewarm(contractAddress?: string) {
+  await fheInstance();
+  if (contractAddress) await decryptAuthFor(contractAddress);
+}
+
 /** fhe/decrypt.ts: EIP-712 signed once per room, keypair cached for the session. */
 const decryptAuth = new Map<string, { publicKey: string; privateKey: string; signature: string; start: number; days: number }>();
-export async function userDecrypt(contractAddress: string, handles: string[]): Promise<Record<string, bigint | boolean | string>> {
+async function decryptAuthFor(contractAddress: string) {
   const fhe = await fheInstance();
   const w = sessionWallet();
   let auth = decryptAuth.get(contractAddress);
@@ -82,6 +88,13 @@ export async function userDecrypt(contractAddress: string, handles: string[]): P
     auth = { publicKey: kp.publicKey, privateKey: kp.privateKey, signature, start, days };
     decryptAuth.set(contractAddress, auth);
   }
+  return auth;
+}
+
+export async function userDecrypt(contractAddress: string, handles: string[]): Promise<Record<string, bigint | boolean | string>> {
+  const fhe = await fheInstance();
+  const w = sessionWallet();
+  const auth = await decryptAuthFor(contractAddress);
   const res = await fhe.userDecrypt(
     handles.map((handle) => ({ handle, contractAddress })),
     auth.privateKey, auth.publicKey, auth.signature, [contractAddress], w.address, auth.start, auth.days,

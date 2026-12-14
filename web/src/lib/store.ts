@@ -132,6 +132,8 @@ export function getSocket(): GameSocket {
     set({ room, chat: room.chat, turnEnd: null, offers: null, myWord: room.turn.state === "DRAWING" ? get().myWord : null, ranking: room.state === "GAME_OVER" ? get().ranking : null, muted: loadMuted(room.id) });
     for (const l of get().opListeners) l([], room.strokes);
     restoreWordFromChain();
+    // warm up the relayer SDK (WASM + keys) and the per-room decrypt signature before they're needed
+    if (room.adapter === "fhevm") void import("@/fhe/client").then(({ prewarm }) => prewarm(room.chainAddress ?? undefined)).catch(() => {});
     if (typeof window !== "undefined" && !location.pathname.startsWith("/r/") && room.isPrivate) history.replaceState(null, "", `/r/${room.id}`);
   });
   s.on("error", ({ message }) => {
@@ -260,10 +262,10 @@ export async function sendChat(text: string) {
     const { submitEncryptedGuess } = await import("@/fhe/guess");
     const verdict = await submitEncryptedGuess(r, t, (pendingIdx, handle) => getSocket().emit("guessPending", { pendingIdx, handle }));
     set((s) => ({ chat: s.chat.filter((m) => m.id !== id) }));
-    chainLog(verdict.hit ? "Chain verdict: HIT — compared under FHE, server never saw it" : `Chain verdict: miss${verdict.close ? " (close)" : ""} — now safe to publish`, verdict.hit ? "ok" : "dec");
+    chainLog(verdict.hit ? "Chain verdict: HIT — compared under FHE, server never saw it" : "Chain verdict: miss — now safe to publish", verdict.hit ? "ok" : "dec");
     if (!verdict.hit) {
       getSocket().emit("chat", { text: t }); // wrong → safe to publish
-      if (verdict.close) pushChat({ id: localMsg--, text: `'${t}' is close!`, channel: "private", color: "orange" });
+      verdict.closeP?.then((close) => close && pushChat({ id: localMsg--, text: `'${t}' is close!`, channel: "private", color: "orange" })).catch(() => {});
     } else set({ myWord: verdict.word ?? normalize(t) });
   } catch (e) {
     set((s) => ({ chat: s.chat.filter((m) => m.id !== id) }));
