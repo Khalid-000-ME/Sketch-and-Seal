@@ -127,7 +127,12 @@ function Overlays() {
 
       {t.state === "CHOOSING" && !banner && (
         <div className={veil}>
-          {isDrawer && offers ? (
+          {isDrawer && offers && room.adapter === "fhevm" && now > offers.deadline ? (
+            <>
+              <div className="font-display text-3xl">Time's up!</div>
+              <div className="text-lg animate-pulse">The contract is picking a word for you…</div>
+            </>
+          ) : isDrawer && offers ? (
             <>
               <div className="font-display text-3xl">Choose a word</div>
               <div className="flex flex-wrap gap-3 justify-center">

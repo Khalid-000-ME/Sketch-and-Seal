@@ -92,10 +92,17 @@ function restoreWordFromChain() {
   const self = r.players.find((p) => p.seat === r.you);
   if (r.turn.drawerSeat !== r.you && !self?.guessed) return;
   const addr = r.chainAddress;
-  void import("@/fhe/client")
+  // retry: right after an auto-pick the decrypt permission can lag the DrawingStarted event by a block
+  const attempt = (n: number): void => void import("@/fhe/client")
     .then(({ decryptWord }) => decryptWord(addr))
-    .then((word) => { if (word && get().room?.turn.state === "DRAWING") set({ myWord: word }); })
-    .catch((e) => console.warn("word decrypt failed", e));
+    .then((word) => {
+      if (word && get().room?.turn.state === "DRAWING") {
+        set({ myWord: word });
+        if (get().room?.turn.drawerSeat === get().room?.you) chainLog(`Auto-picked word decrypted locally: draw it!`, "ok");
+      } else if (!word && n > 0) setTimeout(() => attempt(n - 1), 4000);
+    })
+    .catch((e) => { if (n > 0) setTimeout(() => attempt(n - 1), 4000); else console.warn("word decrypt failed", e); });
+  attempt(4);
 }
 
 export function serverUrl() {
@@ -286,6 +293,8 @@ export async function chooseWord(index: number) {
   const offers = get().offers;
   if (!r) return;
   if (r.adapter !== "fhevm" || !r.chainAddress) return void getSocket().emit("chooseWord", { index });
+  // past the deadline the contract only accepts autoPick, so a click here would just revert
+  if (offers && Date.now() > offers.deadline) return;
   const addr = r.chainAddress;
   set({ offers: null, myWord: offers?.words[index] ?? null });
   try {
