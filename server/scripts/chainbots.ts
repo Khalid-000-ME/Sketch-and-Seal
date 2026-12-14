@@ -20,7 +20,7 @@ const LOCAL = RPC.includes("127.0.0.1") || RPC.includes("localhost");
 const NAMES = ["Pip", "Marlo", "Juno", "Biscuit", "Tofu", "Ziggy"];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const provider = new JsonRpcProvider(RPC, undefined, { pollingInterval: LOCAL ? 500 : 2000, polling: true });
+const provider = new JsonRpcProvider(RPC, undefined, { pollingInterval: LOCAL ? 500 : 1000, polling: true });
 const fhe: FheLike = LOCAL
   ? await createMockFhe(provider)
   : ((await (await import("@zama-fhe/relayer-sdk/node")).createInstance({ ...(await import("@zama-fhe/relayer-sdk/node")).SepoliaConfig, network: RPC })) as unknown as FheLike);

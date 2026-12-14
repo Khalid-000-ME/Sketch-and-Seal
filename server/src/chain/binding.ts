@@ -134,7 +134,7 @@ export class ChainRoom {
         running = false;
       }
     };
-    this.pollTimer = setInterval(tick, local ? 500 : 2500);
+    this.pollTimer = setInterval(tick, local ? 500 : 1000);
     void tick();
   }
 }
