@@ -13,7 +13,8 @@
     "test:server": "npm test -w @sns/server",
     "typecheck": "npm run typecheck -w @sns/shared && npm run typecheck -w @sns/server && npm run typecheck -w @sns/web",
     "chain:node": "cd contracts && npx hardhat node",
-    "chain:deploy": "cd contracts && npm run sync-shared && npx hardhat run scripts/deploy.ts --network localhost",
+    "chain:deploy": "cd contracts && npm run sync-shared && npx hardhat run scripts/deploy.ts --network localhost && npm run export-abi",
+    "bots": "npm run bots -w @sns/server",
     "dev:server:chain": "CHAIN=fhevm npm run dev -w @sns/server",
     "test:chain": "SNS_CHAIN_TEST=1 npm test -w @sns/server"
   }
