@@ -12,6 +12,8 @@ const rnd = (n: number) => Math.floor(Math.random() * n);
 export function Landing({ inviteRoom }: { inviteRoom?: string }) {
   const [name, setName] = useState("");
   const [lang, setLang] = useState("en");
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 10000); return () => clearTimeout(t); }, []);
   const [avatar, setAvatar] = useState<AvatarT>([0, 0, 0]);
   const connected = useGame((s) => s.connected);
 
@@ -90,7 +92,13 @@ export function Landing({ inviteRoom }: { inviteRoom?: string }) {
             <button className="btn btn-secondary btn-sticker font-display text-lg" disabled={!connected} onClick={() => go("private")}>Create Private Room</button>
           </>
         )}
-        {!connected && <p className="text-xs text-center opacity-60">Connecting to the game server…</p>}
+        {!connected && !slow && <p className="text-xs text-center opacity-60">Connecting to the game server…</p>}
+        {!connected && slow && (
+          <p className="text-xs text-center">
+            Can&apos;t reach the game server right now. You can run the full game locally in a few commands: see the{" "}
+            <a className="underline font-semibold" href="https://github.com/Khalid-000-ME/Sketch-and-Seal#readme" target="_blank" rel="noreferrer">README</a>.
+          </p>
+        )}
       </section>
 
       {!inviteRoom && <RoomList onJoin={(id) => go("invite", id)} />}

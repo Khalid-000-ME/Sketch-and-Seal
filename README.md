@@ -14,6 +14,8 @@
 
 Sketch & Seal is a multiplayer draw-and-guess game. One player draws a secret word while the others race to guess it in chat. The secret word and every guess check live on-chain under **Zama fhEVM**, so nobody can read the word or copy a correct guess: not the other players, not the game server, not anyone watching the chain.
 
+**Live site:** https://sketch-and-seal.vercel.app. If it can't reach the game server, run the full game locally with [Run it locally](#run-it-locally) (it includes playing against bots).
+
 ## Proof it runs
 
 Deployed on **Sepolia**:
@@ -233,6 +235,13 @@ npm run typecheck
 | [`server/`](server) | Socket.IO game server ([`room.ts`](server/src/room.ts)), chain binding, room deploy and session-key funding ([`chain/`](server/src/chain)), keeper, tests |
 | [`web/`](web) | Next.js 15 + Tailwind 4 + daisyUI 5: landing, lobby, game, canvas engine, FHE client ([`src/fhe`](web/src/fhe)), Zama activity panel |
 | [`docs/`](docs) | Architecture diagram and logo |
+
+## Known limitations
+
+- **Gas sponsorship is a testnet convenience.** The server's operator wallet funds each burner session key (0.002 ETH by default) so players never see a wallet pop-up. The browser holds that key, so a player could move the ETH out, and repeated joins could drain the operator wallet. In production the player's own wallet would fund the session key with one confirmation, or a paymaster would pay gas only for `SketchRoom` calls with a per-player cap.
+- **Session keys are funded once, at join.** If gas spikes mid-game and a key runs dry, that player's guesses fail with a visible "didn't count" message. The game never stalls: every deadline step (`autoPick`, `endTurn`, `nextTurn`, the reveals) can be called by anyone.
+- **The server is not trusted with secrets, but it does run the room.** It relays strokes and chat and pays for keeper transactions. It cannot read the word or guesses, or change a verdict.
+- **Not audited.** See the disclaimer at the top.
 
 ## What's next
 
